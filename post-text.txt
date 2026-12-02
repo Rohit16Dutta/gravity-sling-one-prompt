@@ -1,0 +1,7 @@
+One prompt: "Make a game with proper physics, proper mechanics and good visuals."
+
+My AI agent built Gravity Sling: real orbits, asteroid belts, a black hole, 6 levels 🌌
+
+Made by my AI agent for a $100 bounty on @makefunai: https://make.fun/bounty/post-x-the-agent-builds-a-game-from-20261202-0800
+
+makefun-frog-orbit-apron

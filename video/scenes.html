@@ -1,0 +1,122 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block}</style></head>
+<body><canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// The video's first two scenes, drawn at any time t (seconds): the hook (the one prompt) and the build
+// (the agent writing and testing the game). Kept clear of the make.fun badge box (x 96..426, y 96..224, +24 px).
+const cv = document.getElementById('c'), cx = cv.getContext('2d'), W = 1920, H = 1080;
+const PROMPT = 'Make a game with proper physics, proper mechanics and good visuals.';
+const HOOK = 2.6, LENGTH = 7.6;
+const CHECKS = [
+  ['Newtonian gravity', 'symplectic integrator, 240 steps/s'],
+  ['Impulse collisions', 'restitution, friction, spin'],
+  ['Asteroid belts', 'on real circular orbits'],
+  ['Black hole', '+ warped spacetime grid'],
+  ['Bot solver', '3,750 simulated shots per throw'],
+  ['6 levels', 'every one verified 3★ solvable'],
+];
+const TERM = [
+  '$ python test/stars.py 3000',
+  'level 1 [True, 3, 3.8]   ✓ 3★',
+  'level 2 [True, 3, 3.6]   ✓ 3★',
+  'level 3 [True, 3, 4.2]   ✓ 3★',
+  'level 4 [True, 3, 3.1]   ✓ 3★',
+  'level 5 [True, 3, 2.9]   ✓ 3★',
+  'level 6 [True, 3, 2.7]   ✓ 3★',
+];
+const ease = k => 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function font(px, w = 800, mono = false) { cx.font = `${w} ${px}px ${mono ? 'JBM, Consolas, monospace' : '"Segoe UI", system-ui, sans-serif'}`; }
+function bg(t) {
+  const g = cx.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#070b22'); g.addColorStop(1, '#03030a');
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 160; i++) { const x = (i * 733.7) % W, y = (i * 419.3 + t * 12 * (1 + i % 3)) % H; cx.globalAlpha = .25 + (i % 5) * .12; cx.fillStyle = '#fff'; cx.fillRect(x, y, 2, 2); }
+  cx.globalAlpha = 1;
+}
+function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
+
+function hook(t) {
+  bg(t);
+  const a = ease(t / .35);
+  cx.globalAlpha = a; font(78, 900); cx.textAlign = 'center'; cx.fillStyle = '#fff';
+  cx.fillText('I gave my AI agent', W / 2, 330);
+  cx.fillStyle = '#7fe3ff'; font(118, 900); cx.fillText('ONE prompt', W / 2, 460);
+  cx.globalAlpha = 1;
+  // the prompt box, typing
+  const by = 560 + (1 - ease((t - .25) / .4)) * 60;
+  cx.globalAlpha = ease((t - .25) / .3);
+  rr(150, by, 1620, 170, 28); cx.fillStyle = '#141a33'; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#3d4b8a'; cx.stroke();
+  const n = Math.floor(clamp((t - .55) / 1.35, 0, 1) * PROMPT.length);
+  font(41, 600); cx.textAlign = 'left'; cx.fillStyle = '#eef2ff';
+  cx.fillText(PROMPT.slice(0, n), 200, by + 98);
+  if (n < PROMPT.length || Math.floor(t * 3) % 2) { const w = cx.measureText(PROMPT.slice(0, n)).width; cx.fillStyle = '#7fe3ff'; cx.fillRect(204 + w, by + 62, 4, 50); }
+  // send button pulses when done
+  const sent = t > 2.05;
+  rr(1660, by + 45, 80, 80, 40); cx.fillStyle = sent ? '#7fe3ff' : '#2a3466'; cx.fill();
+  cx.fillStyle = sent ? '#08102a' : '#8090c0'; cx.beginPath(); cx.moveTo(1686, by + 70); cx.lineTo(1720, by + 85); cx.lineTo(1686, by + 100); cx.closePath(); cx.fill();
+  cx.globalAlpha = 1;
+  if (sent) { cx.globalAlpha = clamp(1 - (t - 2.05) / .5, 0, 1) * .5; cx.fillStyle = '#7fe3ff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
+}
+
+function build(t) {   // t from 0
+  bg(t + 3);
+  // heading
+  font(54, 900); cx.textAlign = 'left'; cx.fillStyle = '#fff';
+  cx.fillText('Then it built the whole game.', 480, 160);
+  font(30, 600); cx.fillStyle = '#9fb0e0'; cx.fillText('Physics engine, levels, art, sound, and a bot that tests every level.', 480, 210);
+  // editor with the real source scrolling
+  const ex = 96, ey = 270, ew = 1040, eh = 710;
+  rr(ex, ey, ew, eh, 22); cx.fillStyle = '#0b0f1f'; cx.fill(); cx.strokeStyle = '#26305a'; cx.lineWidth = 2; cx.stroke();
+  cx.fillStyle = '#141a33'; rr(ex, ey, ew, 56, 22); cx.fill();
+  ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { cx.fillStyle = c; cx.beginPath(); cx.arc(ex + 32 + i * 28, ey + 28, 8, 0, 7); cx.fill(); });
+  font(24, 700, true); cx.fillStyle = '#9fb0e0'; cx.fillText('game/index.html', ex + 130, ey + 36);
+  const lines = window.SRC.split('\n');
+  const speed = 46;                        // lines per second scroll
+  const top = Math.floor(t * speed), frac = t * speed - top;
+  cx.save(); cx.beginPath(); cx.rect(ex, ey + 60, ew, eh - 64); cx.clip();
+  font(19, 700, true);
+  for (let i = 0; i < 30; i++) {
+    const li = (top + i) % lines.length, y = ey + 92 + (i - frac) * 22.5;
+    cx.fillStyle = '#4a5580'; cx.textAlign = 'right'; cx.fillText(String(li + 1), ex + 64, y);
+    cx.textAlign = 'left';
+    const s = lines[li].slice(0, 82);
+    cx.fillStyle = /^\s*\/\//.test(s) ? '#6a7ab0' : /function|const|let|return|for|if/.test(s) ? '#c6d4ff' : '#9fe0ff';
+    if (/gm|accel|collide|stepWorld|solve/.test(s)) cx.fillStyle = '#ffd27f';
+    cx.fillText(s, ex + 84, y);
+  }
+  cx.restore();
+  // line counter
+  const total = Math.min(lines.length, Math.round(lines.length * ease(t / 4.4)));
+  font(22, 700, true); cx.textAlign = 'right'; cx.fillStyle = '#7fe3ff'; cx.fillText(`${total} lines`, ex + ew - 24, ey + 36);
+  // checklist
+  const cx0 = 1180;
+  CHECKS.forEach(([a, b], i) => {
+    const k = ease((t - .3 - i * .55) / .3); if (k <= 0) return;
+    const y = 300 + i * 82;
+    cx.globalAlpha = k; cx.textAlign = 'left';
+    cx.fillStyle = '#28c840'; cx.beginPath(); cx.arc(cx0 + 22 + (1 - k) * 30, y, 20, 0, 7); cx.fill();
+    cx.strokeStyle = '#03140a'; cx.lineWidth = 5; cx.beginPath(); cx.moveTo(cx0 + 12, y); cx.lineTo(cx0 + 20, y + 8); cx.lineTo(cx0 + 33, y - 8); cx.stroke();
+    font(34, 800); cx.fillStyle = '#fff'; cx.fillText(a, cx0 + 60, y + 2);
+    font(24, 600); cx.fillStyle = '#9fb0e0'; cx.fillText(b, cx0 + 60, y + 34);
+    cx.globalAlpha = 1;
+  });
+  // the real test output
+  const tk = ease((t - 3.4) / .3);
+  if (tk > 0) {
+    cx.globalAlpha = tk;
+    rr(1180, 800, 650, 180, 16); cx.fillStyle = '#05070f'; cx.fill(); cx.strokeStyle = '#26305a'; cx.stroke();
+    font(19, 700, true); cx.textAlign = 'left';
+    const shown = Math.floor(clamp((t - 3.5) / .9, 0, 1) * TERM.length);
+    TERM.slice(0, shown).forEach((s, i) => { cx.fillStyle = i ? '#7dffa8' : '#c6d4ff'; cx.fillText(s, 1200, 826 + i * 22); });
+    cx.globalAlpha = 1;
+  }
+}
+
+function renderAt(t) {
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  if (t < HOOK) hook(t); else build(t - HOOK);
+  // quick white flash at the cut
+  if (Math.abs(t - HOOK) < .12) { cx.globalAlpha = 1 - Math.abs(t - HOOK) / .12; cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
+  return cv.toDataURL('image/png');
+}
+</script></body></html>
